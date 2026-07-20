@@ -1,0 +1,35 @@
+# Market Pulse — MySQL only (app/dashboard still run on your machine)
+#
+# Prerequisites: Docker Desktop installed and running
+#
+# Start:  docker compose up -d
+# Stop:   docker compose down
+# Reset:  docker compose down -v   # deletes all DB data
+#
+# Matches .env:
+#   mysql+pymysql://root:mysecretpassword@localhost:3306/market_pulse
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: market-pulse-mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: mysecretpassword
+      MYSQL_DATABASE: market_pulse
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - market_pulse_mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pmysecretpassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+volumes:
+  market_pulse_mysqldata:
