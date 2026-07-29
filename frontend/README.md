@@ -1,24 +1,25 @@
-# Market Terminal (Lovable UI)
+# Market Terminal
 
-Extracted from Lovable zip into `frontend/app`, then made runnable as a Vite + React SPA wired to the Market Pulse FastAPI backend.
+React frontend with an updated dark terminal style: sidebar categories, global search, market ticker, and filterable boards.
+
+## Categories
+Dashboard · Companies · News · Insiders · Politicians · Institutions · ETFs · Crypto · Press Releases · SEC Filings · Alerts · Pre-Market · Calendar
+
+Live data today: **Dashboard**, **Companies**, **ETFs**, **News / Press / SEC** (from your MySQL + NewsAPI ingest).  
+Other boards include matching filter layouts and empty states until those feeds are connected.
 
 ## Run
-
-Terminal 1 — API:
 ```powershell
+# 1) MySQL
 cd "c:\Cursor Projects\market-pulse"
 docker compose up -d
+
+# 2) API
 .\.venv\Scripts\Activate.ps1
 uvicorn api.main:app --reload --port 8000
+
+# 3) UI
+cd frontend\app
+npm install
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
-
-Terminal 2 — UI:
-```powershell
-cd "c:\Cursor Projects\market-pulse\frontend\app"
-npm run dev
-```
-
-- UI: http://localhost:5173  
-- API: http://localhost:8000/docs  
-
-`VITE_API_BASE` is set in `.env` to `http://localhost:8000`.

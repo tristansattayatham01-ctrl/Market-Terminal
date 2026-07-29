@@ -78,6 +78,10 @@ python -m src.pipeline
 
 # Auto-refresh every SCHEDULE_MINUTES (default 60)
 python -m src.pipeline --schedule
+
+# Always-on live mode (prices ~every 2m, news 30m, FRED 6h)
+python -m src.pipeline --live
+# Or: .\scripts\start_live.ps1
 ```
 
 ### 5. Launch the dashboard

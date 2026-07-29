@@ -25,6 +25,10 @@ def get_settings() -> dict:
         "news_api_key": os.getenv("NEWS_API_KEY", ""),
         "watchlist": [t.strip().upper() for t in watchlist.split(",") if t.strip()],
         "schedule_minutes": int(os.getenv("SCHEDULE_MINUTES", "60")),
+        "price_refresh_minutes": int(os.getenv("PRICE_REFRESH_MINUTES", "2")),
+        "news_refresh_minutes": int(os.getenv("NEWS_REFRESH_MINUTES", "30")),
+        "fred_refresh_hours": int(os.getenv("FRED_REFRESH_HOURS", "6")),
+        "ui_poll_seconds": int(os.getenv("UI_POLL_SECONDS", "30")),
     }
 
 

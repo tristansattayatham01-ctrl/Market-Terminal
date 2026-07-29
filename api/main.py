@@ -48,7 +48,12 @@ app.add_middleware(
 
 @app.on_event("startup")
 def _startup() -> None:
-    init_db()
+    try:
+        init_db()
+    except Exception as exc:  # noqa: BLE001 — allow API to boot without MySQL
+        import logging
+
+        logging.getLogger("api").warning("DB init deferred (MySQL unavailable): %s", exc)
 
 
 @app.get("/health")
@@ -56,9 +61,67 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/status")
+def status():
+    """Freshness metadata for the live UI indicator."""
+    from datetime import datetime, timezone
+
+    from sqlalchemy import text
+
+    from src.db import get_engine
+
+    out = {
+        "status": "ok",
+        "serverTime": datetime.now(timezone.utc).isoformat(),
+        "pollSeconds": get_settings()["ui_poll_seconds"],
+        "priceRefreshMinutes": get_settings()["price_refresh_minutes"],
+        "newsRefreshMinutes": get_settings()["news_refresh_minutes"],
+        "prices": {"latestTradeDate": None, "lastIngestAt": None, "rows": 0},
+        "news": {"latestPublishedAt": None, "lastIngestAt": None, "rows": 0},
+        "macro": {"latestObsDate": None, "lastIngestAt": None, "rows": 0},
+    }
+    try:
+        engine = get_engine()
+        with engine.connect() as conn:
+            p = conn.execute(
+                text(
+                    "SELECT MAX(trade_date), MAX(ingested_at), COUNT(*) FROM stock_prices"
+                )
+            ).one()
+            n = conn.execute(
+                text(
+                    "SELECT MAX(published_at), MAX(ingested_at), COUNT(*) FROM news_articles"
+                )
+            ).one()
+            m = conn.execute(
+                text(
+                    "SELECT MAX(obs_date), MAX(ingested_at), COUNT(*) FROM economic_indicators"
+                )
+            ).one()
+        out["prices"] = {
+            "latestTradeDate": str(p[0]) if p[0] else None,
+            "lastIngestAt": p[1].isoformat() if p[1] is not None else None,
+            "rows": int(p[2] or 0),
+        }
+        out["news"] = {
+            "latestPublishedAt": n[0].isoformat() if n[0] is not None else None,
+            "lastIngestAt": n[1].isoformat() if n[1] is not None else None,
+            "rows": int(n[2] or 0),
+        }
+        out["macro"] = {
+            "latestObsDate": str(m[0]) if m[0] else None,
+            "lastIngestAt": m[1].isoformat() if m[1] is not None else None,
+            "rows": int(m[2] or 0),
+        }
+    except Exception as exc:  # noqa: BLE001
+        out["status"] = "degraded"
+        out["error"] = str(exc)
+    return out
+
+
 @app.get("/prices")
 def prices():
-    """Latest price + 1D % change for watchlist tickers."""
+    """Latest price + multi-period % change for watchlist tickers."""
     rets = period_returns()
     if rets.empty:
         return []
@@ -67,13 +130,23 @@ def prices():
     for _, r in rets.iterrows():
         if watch and r["ticker"] not in watch:
             continue
-        pct = r.get("pct_1d")
+
+        def pct(col: str):
+            val = r.get(col)
+            return float(val) if val is not None and val == val else None
+
         rows.append(
             {
                 "symbol": r["ticker"],
                 "price": float(r["latest_close"]) if r["latest_close"] is not None else None,
-                "changePct": float(pct) if pct == pct and pct is not None else None,
-                "change": float(pct) if pct == pct and pct is not None else None,
+                "changePct": pct("pct_1d"),
+                "change": pct("pct_1d"),
+                "pct1d": pct("pct_1d"),
+                "pct1w": pct("pct_1w"),
+                "pct1m": pct("pct_1m"),
+                "pct3m": pct("pct_3m"),
+                "pct1y": pct("pct_1y"),
+                "volume": int(r["latest_volume"]) if r.get("latest_volume") is not None else None,
             }
         )
     return rows
